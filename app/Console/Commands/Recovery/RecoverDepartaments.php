@@ -33,29 +33,34 @@ class RecoverDepartaments  extends Command
         $urlCompleta = $url_base . $command;
 
 
-    
+
+        try {
             $res = $client->get($urlCompleta, [
                 'headers' => $headers
             ]);
 
-            $response = json_decode($res->getBody()->getContents(), true);
+            $response = json_decode($res->getBody()->getContents(), true) ?? [];
+        } catch (\Throwable $e) {
+            Logs::createLog($command . " - Erro na requisição", "erro", date_format(now(), 'd-m-Y H:i:s'));
+            $this->error("Erro na requisição {$command}: " . $e->getMessage());
+            return 1;
+        }
 
-            foreach ($response as $departament) {
+        foreach ($response as $departament) {
 
-                try {
-                    RegisteredDepartments::saveDeparments($departament['id'], $departament['companyId'], $departament['code'], $departament['name'], $departament['description'], $departament['insertDateTime']);
-                    Logs::createLog($command . " - " . $departament['name'], "sucess", date_format(now(), 'd-m-Y H:i:s'));
-                    $this->info('Departamentos recuperados com sucesso!');
-                } catch (\GuzzleHttp\Exception\ClientException $e) {
-                    Logs::createLog($command . " - " . $departament['name'], "erro", date_format(now(), 'd-m-Y H:i:s'));
+            try {
+                RegisteredDepartments::saveDeparments($departament['id'], $departament['companyId'], $departament['code'], $departament['name'], $departament['description'], $departament['insertDateTime']);
+                Logs::createLog($command . " - " . $departament['name'], "sucess", date_format(now(), 'd-m-Y H:i:s'));
+                $this->info('Departamentos recuperados com sucesso!');
+            } catch (\Throwable $e) {
 
-                    $this->error(
-                        "Erro ao salvar departamento {$departament['name']}: " .
-                            $e->getResponse()->getBody()->getContents()
-                    );
-                }
+                Logs::createLog($command . " - " . ($departament['name'] ?? ''), "erro", date_format(now(), 'd-m-Y H:i:s'));
+
+                $this->error("Erro ao salvar departamento " . ($departament['name'] ?? '') . ": " . $e->getMessage());
+                continue;
             }
-       
+        }
+
 
         return 0;
     }

@@ -39,18 +39,27 @@ class RecoverUserDisable  extends Command
                 'headers' => $headers
             ]);
 
-            $response = json_decode($res->getBody()->getContents(), true);
-
-            Users::saveUsers($response);
-
-            $this->info('Usuários recuperados com sucesso!');
-        } catch (\GuzzleHttp\Exception\ClientException $e) {
-            Logs::createLog($command . " - " . "Usuarios não recuperados", "erro", date_format(now(), 'd-m-Y H:i:s'));
-
-            $this->error(
-                "Erro ao salvar usuários : " .
-                    $e->getResponse()->getBody()->getContents()
-            );
+            $response = json_decode($res->getBody()->getContents(), true) ?? [];
+        } catch (\Throwable $e) {
+            Logs::createLog($command . " - Erro na requisição", "erro", date_format(now(), 'd-m-Y H:i:s'));
+            $this->error("Erro na requisição {$command}: " . $e->getMessage());
+            return 1;
         }
+
+        foreach ($response as $item) {
+            try {
+                Users::saveUsers([$item]);
+
+                Logs::createLog($command . " - " . ($item['login'] ?? ''), "sucess", date_format(now(), 'd-m-Y H:i:s'));
+                $this->info('Usuário recuperado com sucesso!');
+            } catch (\Throwable $e) {
+                Logs::createLog($command . " - " . ($item['login'] ?? ''), "erro", date_format(now(), 'd-m-Y H:i:s'));
+
+                $this->error("Erro ao salvar usuário " . ($item['login'] ?? '') . ": " . $e->getMessage());
+                continue;
+            }
+        }
+
+        return 0;
     }
 }

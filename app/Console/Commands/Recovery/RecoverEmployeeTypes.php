@@ -11,7 +11,7 @@ use App\Models\RegisteredEmployeeTypes;
 use App\Models\Logs;
 
 
-class RecoverEmployeeTypes  extends Command
+class RecoverEmployeeTypes extends Command
 {
 
     protected $signature = "report:recoveremployeetypes";
@@ -27,18 +27,24 @@ class RecoverEmployeeTypes  extends Command
     public function handle()
     {
         $client = new Client();
-        $headers = HEaders::getHeaders();
+        $headers = Headers::getHeaders();
         $url_base = $this->getUrlBase();
         $command = "employeetypes/getAll";
         $urlCompleta = $url_base . $command;
 
 
 
-        $res = $client->get($urlCompleta, [
-            'headers' => $headers
-        ]);
+        try {
+            $res = $client->get($urlCompleta, [
+                'headers' => $headers
+            ]);
 
-        $response = json_decode($res->getBody()->getContents(), true);
+            $response = json_decode($res->getBody()->getContents(), true) ?? [];
+        } catch (\Throwable $e) {
+            Logs::createLog($command . " - Erro na requisição", "erro", date_format(now(), 'd-m-Y H:i:s'));
+            $this->error("Erro na requisição {$command}: " . $e->getMessage());
+            return 1;
+        }
 
         foreach ($response as $employeetype) {
 
@@ -48,15 +54,15 @@ class RecoverEmployeeTypes  extends Command
                 Logs::createLog($command . " - " . $employeetype['title'], "sucess", date_format(now(), 'd-m-Y H:i:s'));
 
                 $this->info('Tipos de funcionários recuperados com sucesso!');
-            } catch (\GuzzleHttp\Exception\ClientException $e) {
+            } catch (\Throwable $e) {
 
-                Logs::createLog($command . " - " . $employeetype['title'], "erro", date_format(now(), 'd-m-Y H:i:s'));
+                Logs::createLog($command . " - " . ($employeetype['title'] ?? ''), "erro", date_format(now(), 'd-m-Y H:i:s'));
 
-                $this->error(
-                    "Erro ao salvar tipo de funcionário {$employeetype['title']}: " .
-                        $e->getResponse()->getBody()->getContents()
-                );
+                $this->error("Erro ao salvar tipo de funcionário " . ($employeetype['title'] ?? '') . ": " . $e->getMessage());
+                continue;
             }
         }
+
+        return 0;
     }
 }

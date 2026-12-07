@@ -38,7 +38,7 @@ class RecoverCompanyWorkplace  extends Command
                 'headers' => $headers
             ]);
 
-            $response = json_decode($res->getBody()->getContents(), true);
+            $response = json_decode($res->getBody()->getContents(), true) ?? [];
 
             foreach ($response as $company) {
 
@@ -49,21 +49,19 @@ class RecoverCompanyWorkplace  extends Command
                     Logs::createLog($command . " - " . $company['name'], "sucess", date_format(now(), 'd-m-Y H:i:s'));
 
                     $this->info('Estabelecimentos recuperadas com sucesso!');
-                } catch (\GuzzleHttp\Exception\ClientException $th) {
-                    Logs::createLog($command . " - " . $company['name'], "erro", date_format(now(), 'd-m-Y H:i:s'));
+                } catch (\Throwable $th) {
+                    Logs::createLog($command . " - " . ($company['name'] ?? ''), "erro", date_format(now(), 'd-m-Y H:i:s'));
 
-                    $this->error(
-                        "Erro ao salvar Estabelecimentos {$company['name']}: " .
-                            $th->getResponse()->getBody()->getContents()
-                    );
+                    $this->error("Erro ao salvar estabelecimento " . ($company['name'] ?? '') . ": " . $th->getMessage());
+                    continue;
                 }
             }
-        } catch (\GuzzleHttp\Exception\ClientException $e) {
-
-            $this->error(
-                "Erro na requisição " .
-                    $e->getResponse()->getBody()->getContents()
-            );
+        } catch (\Throwable $e) {
+            Logs::createLog($command . " - Erro na requisição", "erro", date_format(now(), 'd-m-Y H:i:s'));
+            $this->error("Erro na requisição {$command}: " . $e->getMessage());
+            return 1;
         }
+
+        return 0;
     }
 }
