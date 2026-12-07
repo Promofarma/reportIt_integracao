@@ -33,20 +33,27 @@ class RecoverCompanies extends Command
                 'headers' => $headers
             ]);
 
-            $response = json_decode($res->getBody()->getContents(), true);
-
-            RegisteredCompanies::saveCompany($response);
-
-            Logs::createLog($command . " - Carga de Empresas", "sucess", date('d-m-Y H:i:s'));
-
-        } catch (\GuzzleHttp\Exception\ClientException $e) {
-            
-            Logs::createLog($command . " - Erro Carga", "erro", date('d-m-Y H:i:s'));
-
-            $this->error(
-                "Erro ao salvar Estabelecimentos: " .
-                $e->getResponse()->getBody()->getContents()
-            );
+            $response = json_decode($res->getBody()->getContents(), true) ?? [];
+        } catch (\Throwable $e) {
+            Logs::createLog($command . " - Erro na requisição", "erro", date_format(now(), 'd-m-Y H:i:s'));
+            $this->error("Erro na requisição {$command}: " . $e->getMessage());
+            return 1;
         }
+
+        foreach ($response as $item) {
+            try {
+                RegisteredCompanies::saveCompany([$item]);
+
+                Logs::createLog($command . " - " . ($item['name'] ?? ''), "sucess", date_format(now(), 'd-m-Y H:i:s'));
+                $this->info('Empresa recuperada com sucesso!');
+            } catch (\Throwable $e) {
+                Logs::createLog($command . " - " . ($item['name'] ?? ''), "erro", date_format(now(), 'd-m-Y H:i:s'));
+
+                $this->error("Erro ao salvar empresa " . ($item['name'] ?? '') . ": " . $e->getMessage());
+                continue;
+            }
+        }
+
+        return 0;
     } 
 } 

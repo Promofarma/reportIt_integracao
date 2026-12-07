@@ -34,27 +34,32 @@ class RecoverEmployees  extends Command
 
 
 
-        $res = $client->get($urlCompleta, [
-            'headers' => $headers
-        ]);
+        try {
+            $res = $client->get($urlCompleta, [
+                'headers' => $headers
+            ]);
 
-        $response = json_decode($res->getBody()->getContents(), true);
+            $response = json_decode($res->getBody()->getContents(), true) ?? [];
+        } catch (\Throwable $e) {
+            Logs::createLog($command . " - Erro na requisição", "erro", date_format(now(), 'd-m-Y H:i:s'));
+            $this->error("Erro na requisição {$command}: " . $e->getMessage());
+            return 1;
+        }
 
+        foreach ($response as $item) {
+            try {
+                RegisteredEmployees::saveEmployees([$item]);
 
+                Logs::createLog($command . " - " . ($item['name'] ?? ''), "sucess", date_format(now(), 'd-m-Y H:i:s'));
+                $this->info('Funcionário recuperado com sucesso!');
+            } catch (\Throwable $e) {
+                Logs::createLog($command . " - " . ($item['name'] ?? ''), "erro", date_format(now(), 'd-m-Y H:i:s'));
 
-         try {
-                RegisteredEmployees::saveEmployees($response);
-               
-                $this->info('Funcionários recuperados com sucesso!');
-            } catch (\GuzzleHttp\Exception\ClientException $e) {
-             
-
-                $this->error(
-                    "Erro ao salvar funcionário {$response['name']}: " .
-                        $e->getResponse()->getBody()->getContents()
-                );
+                $this->error("Erro ao salvar funcionário " . ($item['name'] ?? '') . ": " . $e->getMessage());
+                continue;
             }
-    
-    
+        }
+
+        return 0;
     }
 }

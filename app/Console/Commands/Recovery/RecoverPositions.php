@@ -36,26 +36,32 @@ class RecoverPositions  extends Command
 
 
 
-        $res = $client->get($urlCompleta, [
-            'headers' => $headers
-        ]);
+        try {
+            $res = $client->get($urlCompleta, [
+                'headers' => $headers
+            ]);
 
-        $response = json_decode($res->getBody()->getContents(), true);
+            $response = json_decode($res->getBody()->getContents(), true) ?? [];
+        } catch (\Throwable $e) {
+            Logs::createLog($command . " - Erro na requisição", "erro", date_format(now(), 'd-m-Y H:i:s'));
+            $this->error("Erro na requisição {$command}: " . $e->getMessage());
+            return 1;
+        }
         foreach ($response as $positions) {
 
             try {
                 RegisteredPositions::savePositions($positions['id'], $positions['companyId'], $positions['code'], $positions['title'], $positions['description'], $positions['insertDateTime'], $positions['cboCode']);
-
+                Logs::createLog($command . " - " . $positions['title'], "sucess", date_format(now(), 'd-m-Y H:i:s'));
                 $this->info('Cargos recuperados com sucesso!');
-            } catch (\GuzzleHttp\Exception\ClientException $e) {
+            } catch (\Throwable $e) {
 
-                Logs::createLog($command . " - " . $positions['title'], "erro", date_format(now(), 'd-m-Y H:i:s'));
+                Logs::createLog($command . " - " . ($positions['title'] ?? ''), "erro", date_format(now(), 'd-m-Y H:i:s'));
 
-                $this->error(
-                    "Erro ao salvar cargos {$positions['title']}: " .
-                        $e->getResponse()->getBody()->getContents()
-                );
+                $this->error("Erro ao salvar cargo " . ($positions['title'] ?? '') . ": " . $e->getMessage());
+                continue;
             }
         }
+
+        return 0;
     }
 }
